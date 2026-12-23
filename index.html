@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ことば早打ち</title>
+<meta name="claude:search" content="ログイン不要の日本語タイピングゲーム。ひらがなモードと漢字モードで、1分・3分・5分の制限時間内にお題を打ち、読みの文字数だけ得点する。結果はXでシェアできる。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* layout: 上部にスコアと残り時間、中央上にお題の札、直下に入力欄 */
+:root{--bg:#eef1f4;--card:#fff;--ink:#1c2b4a;--sub:#5b6780;--line:#c5cede;--shu:#d9442b;--on:#fff;
+--mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--gothic:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111727;--card:#1a2236;--ink:#e7ecf7;--sub:#9aa6c0;--line:#34405c;--shu:#ff735a;--on:#111727;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111727;--card:#1a2236;--ink:#e7ecf7;--sub:#9aa6c0;--line:#34405c;--shu:#ff735a;--on:#111727;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--gothic);font-size:16px;line-height:1.6}
+main{max-width:640px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--mincho);font-size:2.2rem;margin:16px 0 0;text-align:center}
+.lead{text-align:center;color:var(--sub);margin:4px 0 20px}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font-weight:700;margin-bottom:6px}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(var(--n),1fr)}
+.opts label{position:relative}
+.opts input{position:absolute;opacity:0}
+.opts span{display:block;height:100%;text-align:center;padding:10px 4px;background:var(--card);border:2px solid var(--line);border-radius:6px;cursor:pointer;font-weight:700}
+.opts small{display:block;font-weight:400;color:var(--sub);font-size:.8rem}
+.opts input:checked+span{border-color:var(--shu);box-shadow:inset 0 0 0 1px var(--shu)}
+.opts input:focus-visible+span{outline:3px solid var(--ink)}
+button,.btn{font:700 1rem var(--gothic);border-radius:6px;padding:12px 16px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;text-align:center;display:inline-block}
+.primary{background:var(--shu);border-color:var(--shu);color:var(--on)}
+.wide{width:100%;font-size:1.2rem}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.best{text-align:center;color:var(--sub);min-height:1.6em}
+.hud{display:flex;justify-content:space-between;align-items:flex-end;font-variant-numeric:tabular-nums}
+.hud small{display:block;color:var(--sub);font-size:.75rem}
+.hud b{font-size:2rem;line-height:1.1}
+.hud .r{text-align:right}
+.bar{height:6px;background:var(--line);margin:8px 0 12px}
+.bar i{display:block;height:100%;background:var(--shu);transform-origin:left}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;text-align:center}
+#word{font-family:var(--mincho);font-size:clamp(1.8rem,9vw,3.2rem);line-height:1.9;overflow-wrap:anywhere}
+rt{font-size:.36em;color:var(--sub);font-family:var(--gothic)}
+#pts{color:var(--sub);font-size:.85rem}
+#maru{position:absolute;right:12px;top:10px;width:64px;height:64px;border:5px solid var(--shu);border-radius:50%;color:var(--shu);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem;opacity:0;pointer-events:none}
+#maru.go{animation:maru .7s ease-out}
+@keyframes maru{0%{opacity:1;transform:scale(1.4)}25%{transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+#answer{width:100%;margin-top:12px;font:700 1.5rem var(--gothic);text-align:center;padding:12px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink)}
+#answer:focus{outline:3px solid var(--shu)}
+.row{display:flex;gap:8px;margin-top:10px;justify-content:center;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.score{text-align:center;font-variant-numeric:tabular-nums}
+.score b{font-size:4.5rem;line-height:1.1;color:var(--shu)}
+.stats{text-align:center;color:var(--sub)}
+ul{list-style:none;padding:0;margin:16px 0 0}
+li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.note{font-size:.8rem;color:var(--sub);text-align:center}
+@media (prefers-reduced-motion:reduce){#maru.go{animation-duration:.01s}}
+</style>
+
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>ことば早打ち</h1>
+  <p class="lead">時間内にお題をたくさん打とう。読み1文字につき1点。</p>
+  <fieldset><legend>モード</legend>
+    <div class="opts" style="--n:2">
+      <label><input type="radio" name="mode" value="kana" checked><span>ひらがな<small>氷 → こおり</small></span></label>
+      <label><input type="radio" name="mode" value="kanji"><span>漢字<small>氷 → 氷</small></span></label>
+    </div>
+  </fieldset>
+  <fieldset><legend>制限時間</legend>
+    <div class="opts" style="--n:3">
+      <label><input type="radio" name="time" value="1" checked><span>1分</span></label>
+      <label><input type="radio" name="time" value="3"><span>3分</span></label>
+      <label><input type="radio" name="time" value="5"><span>5分</span></label>
+    </div>
+  </fieldset>
+  <button class="primary wide" id="start">スタート</button>
+  <p class="best" id="best"></p>
+  <p class="note">日本語入力（ひらがな）をオンにして遊んでください。打ち終えた瞬間に次のお題へ進みます。</p>
+</section>
+
+<section id="play" hidden>
+  <div class="hud">
+    <div><small>スコア</small><b id="score">0</b></div>
+    <div class="r"><small>残り時間</small><b id="time">1:00</b></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="card">
+    <div id="word" aria-live="polite"></div>
+    <div id="pts"></div>
+    <div id="maru" aria-hidden="true"></div>
+  </div>
+  <input id="answer" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="答えを入力">
+  <div class="row">
+    <button id="skip">パス（Esc）</button>
+    <button id="quit">やめる</button>
+  </div>
+</section>
+
+<section id="result" hidden>
+  <h1>結果発表</h1>
+  <p class="lead" id="rmode"></p>
+  <div class="score"><b id="rscore">0</b> 点</div>
+  <p class="stats" id="rstats"></p>
+  <div class="row">
+    <a class="btn primary" id="share" target="_blank" rel="noopener">Xでシェア</a>
+    <button id="copy">結果をコピー</button>
+  </div>
+  <div class="row">
+    <button id="again">もう一度</button>
+    <button id="back">モード選択へ</button>
+  </div>
+  <ul id="list"></ul>
+</section>
+</main>
+
+<script>
+// 公開先のURL（空なら開いているページのURLを使う）
+const SHARE_URL = "";
+
+const DATA = `
+氷[こおり] 水[みず] 山[やま] 川[かわ] 海[うみ] 空[そら] 雨[あめ] 雪[ゆき] 風[かぜ] 雲[くも] 星[ほし] 月[つき] 花[はな] 森[もり] 林[はやし] 池[いけ] 島[しま] 岩[いわ] 石[いし] 土[つち] 虹[にじ] 霧[きり] 霜[しも] 露[つゆ] 嵐[あらし] 雷[かみなり] 波[なみ] 泉[いずみ] 滝[たき] 谷[たに] 丘[おか] 砂[すな] 炎[ほのお] 煙[けむり] 影[かげ] 光[ひかり] 朝[あさ] 昼[ひる] 夜[よる] 春[はる] 夏[なつ] 秋[あき] 冬[ふゆ]
+犬[いぬ] 猫[ねこ] 鳥[とり] 魚[さかな] 馬[うま] 牛[うし] 鹿[しか] 熊[くま] 猿[さる] 狐[きつね] 狸[たぬき] 兎[うさぎ] 亀[かめ] 蛙[かえる] 蛇[へび] 鯨[くじら] 鶴[つる] 雀[すずめ] 烏[からす] 鳩[はと] 蝶[ちょう] 蜂[はち] 蟻[あり] 蛍[ほたる] 狼[おおかみ] 羊[ひつじ] 象[ぞう] 虎[とら] 龍[りゅう]
+桜[さくら] 梅[うめ] 松[まつ] 竹[たけ] 菊[きく] 藤[ふじ] 椿[つばき] 柳[やなぎ] 楓[かえで] 苺[いちご] 桃[もも] 栗[くり] 柿[かき] 梨[なし] 葡萄[ぶどう] 西瓜[すいか] 南瓜[かぼちゃ] 胡瓜[きゅうり] 大根[だいこん] 人参[にんじん] 玉葱[たまねぎ] 白菜[はくさい] 牛蒡[ごぼう] 蜜柑[みかん]
+机[つくえ] 椅子[いす] 鏡[かがみ] 傘[かさ] 靴[くつ] 鞄[かばん] 財布[さいふ] 時計[とけい] 眼鏡[めがね] 手紙[てがみ] 切手[きって] 鉛筆[えんぴつ] 消[け]しゴム 定規[じょうぎ] 辞書[じしょ] 教科書[きょうかしょ] 黒板[こくばん] 教室[きょうしつ] 図書館[としょかん] 体育館[たいいくかん] 運動会[うんどうかい] 修学旅行[しゅうがくりょこう] 夏休[なつやす]み 宿題[しゅくだい]
+家族[かぞく] 友達[ともだち] 先生[せんせい] 医者[いしゃ] 大工[だいく] 漁師[りょうし] 弁護士[べんごし] 消防士[しょうぼうし] 警察官[けいさつかん] 看護師[かんごし] 美容師[びようし] 料理人[りょうりにん] 宇宙飛行士[うちゅうひこうし]
+駅[えき] 港[みなと] 空港[くうこう] 病院[びょういん] 銀行[ぎんこう] 郵便局[ゆうびんきょく] 美術館[びじゅつかん] 博物館[はくぶつかん] 動物園[どうぶつえん] 水族館[すいぞくかん] 遊園地[ゆうえんち] 商店街[しょうてんがい] 交差点[こうさてん] 横断歩道[おうだんほどう] 信号機[しんごうき] 新幹線[しんかんせん] 自転車[じてんしゃ] 自動車[じどうしゃ] 飛行機[ひこうき] 潜水艦[せんすいかん]
+味噌汁[みそしる] 納豆[なっとう] 豆腐[とうふ] 寿司[すし] 天[てん]ぷら 焼[や]き鳥[とり] 卵焼[たまごや]き 炊[た]き込[こ]みご飯[はん] 抹茶[まっちゃ] 緑茶[りょくちゃ] 牛乳[ぎゅうにゅう] 砂糖[さとう] 醤油[しょうゆ] 弁当[べんとう] 和菓子[わがし] 羊羹[ようかん] 饅頭[まんじゅう]
+走[はし]る 泳[およ]ぐ 歌[うた]う 踊[おど]る 眠[ねむ]る 笑[わら]う 驚[おどろ]く 喜[よろこ]ぶ 考[かんが]える 調[しら]べる 集[あつ]める 届[とど]ける 始[はじ]まる 美[うつく]しい 楽[たの]しい 嬉[うれ]しい 悲[かな]しい 懐[なつ]かしい 恥[は]ずかしい 頼[たの]もしい 清々[すがすが]しい 暖[あたた]かい 涼[すず]しい 柔[やわ]らかい
+希望[きぼう] 勇気[ゆうき] 約束[やくそく] 秘密[ひみつ] 冒険[ぼうけん] 発明[はつめい] 発見[はっけん] 経験[けいけん] 想像力[そうぞうりょく] 集中力[しゅうちゅうりょく] 好奇心[こうきしん] 思[おも]い出[で] 贈[おく]り物[もの] 落[お]とし物[もの] 待[ま]ち合[あ]わせ 雨宿[あまやど]り 日向[ひなた]ぼっこ 木漏[こも]れ日[び] 夕焼[ゆうや]け 朝焼[あさや]け 流[なが]れ星[ぼし] 天[あま]の川[がわ] 梅雨[つゆ] 台風[たいふう] 地震[じしん] 天気予報[てんきよほう] 春一番[はるいちばん]
+百科事典[ひゃっかじてん] 国語辞典[こくごじてん] 自動販売機[じどうはんばいき] 冷蔵庫[れいぞうこ] 洗濯機[せんたくき] 掃除機[そうじき] 扇風機[せんぷうき] 電子計算機[でんしけいさんき] 望遠鏡[ぼうえんきょう] 顕微鏡[けんびきょう] 万華鏡[まんげきょう] 風鈴[ふうりん] 提灯[ちょうちん] 風呂敷[ふろしき] 座布団[ざぶとん] 炬燵[こたつ]
+一期一会[いちごいちえ] 一生懸命[いっしょうけんめい] 十人十色[じゅうにんといろ] 温故知新[おんこちしん] 以心伝心[いしんでんしん] 四面楚歌[しめんそか] 臨機応変[りんきおうへん] 試行錯誤[しこうさくご] 花鳥風月[かちょうふうげつ] 春夏秋冬[しゅんかしゅうとう] 喜怒哀楽[きどあいらく] 七転八起[しちてんはっき] 晴耕雨読[せいこううどく] 切磋琢磨[せっさたくま] 大器晩成[たいきばんせい] 起承転結[きしょうてんけつ] 単刀直入[たんとうちょくにゅう] 電光石火[でんこうせっか] 有言実行[ゆうげんじっこう] 百発百中[ひゃっぱつひゃくちゅう] 前代未聞[ぜんだいみもん] 天真爛漫[てんしんらんまん] 明鏡止水[めいきょうしすい] 疑心暗鬼[ぎしんあんき]
+`;
+
+const RE = /([\u4e00-\u9fff々]+)\[([ぁ-ゖー]+)\]/g;
+const WORDS = DATA.trim().split(/\s+/).map(s => ({
+  kanji: s.replace(RE, "$1"),
+  kana: s.replace(RE, "$2").replace(/ゴム/, "ごむ"),
+  ruby: s.replace(RE, "<ruby>$1<rt>$2</rt></ruby>")
+}));
+
+const $ = id => document.getElementById(id);
+const picked = n => document.querySelector(`input[name=${n}]:checked`).value;
+const label = () => `${mode === "kana" ? "ひらがな" : "漢字"}モード・${minutes}分`;
+const store = {
+  get(k){ try { return Number(localStorage.getItem(k)) || 0 } catch { return 0 } },
+  set(k,v){ try { localStorage.setItem(k, v) } catch {} }
+};
+
+let mode = "kana", minutes = 1, deck = [], cur, score = 0, done = [], end = 0, timer = 0, lock = false, resultText = "";
+
+function show(id){ for (const s of ["home","play","result"]) $(s).hidden = s !== id; scrollTo(0,0) }
+
+function showBest(){
+  mode = picked("mode"); minutes = Number(picked("time"));
+  const b = store.get(`best-${mode}-${minutes}`);
+  $("best").textContent = b ? `この端末の自己ベスト：${b}点` : "";
+}
+
+function next(){
+  if (!deck.length) {
+    deck = WORDS.slice();
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  cur = deck.pop();
+  $("word").innerHTML = cur.ruby;
+  $("pts").textContent = `${[...cur.kana].length}点`;
+}
+
+// 変換途中の文字が次のお題に残らないように、一度フォーカスを外して空にする
+function clearInput(){
+  const a = $("answer");
+  lock = true; a.blur(); a.value = ""; a.focus(); lock = false;
+}
+
+function check(){
+  if (lock || !end) return;
+  if (Date.now() >= end) return finish();
+  const v = $("answer").value.replace(/\s/g, "").normalize("NFC");
+  if (v !== (mode === "kana" ? cur.kana : cur.kanji)) return;
+  const p = [...cur.kana].length;
+  score += p; done.push(cur);
+  $("score").textContent = score;
+  const m = $("maru"); m.textContent = "+" + p;
+  m.classList.remove("go"); void m.offsetWidth; m.classList.add("go");
+  next(); clearInput();
+}
+
+function tick(){
+  const left = Math.max(0, end - Date.now()), s = Math.ceil(left / 1000);
+  $("time").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  $("bar").style.transform = `scaleX(${left / (minutes*60000)})`;
+  if (!left) finish();
+}
+
+function start(){
+  mode = picked("mode"); minutes = Number(picked("time"));
+  score = 0; done = []; deck = [];
+  $("score").textContent = 0;
+  show("play"); next();
+  end = Date.now() + minutes * 60000;
+  clearInput();
+  clearInterval(timer); timer = setInterval(tick, 100); tick();
+}
+
+function stop(){ clearInterval(timer); end = 0; lock = true; $("answer").blur(); $("answer").value = ""; lock = false }
+
+function finish(){
+  stop();
+  const chars = score / minutes, key = `best-${mode}-${minutes}`, isBest = score > store.get(key);
+  if (isBest) store.set(key, score);
+  $("rmode").textContent = label() + (isBest ? "　自己ベスト更新！" : "");
+  $("rscore").textContent = score;
+  $("rstats").textContent = `正解 ${done.length}語／1分あたり ${Math.round(chars)}文字`;
+  $("list").innerHTML = done.map(w => `<li><span>${w.kanji}（${w.kana}）</span><span>+${[...w.kana].length}</span></li>`).join("");
+  const url = SHARE_URL || (location.protocol.startsWith("http") ? location.href.split("#")[0] : "");
+  const text = `「ことば早打ち」${label()}で${score}点（${done.length}語）でした！ #ことば早打ち`;
+  resultText = url ? `${text}\n${url}` : text;
+  $("share").href = "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + (url ? "&url=" + encodeURIComponent(url) : "");
+  $("copy").textContent = "結果をコピー";
+  show("result");
+}
+
+$("answer").addEventListener("input", check);
+$("answer").addEventListener("compositionend", check);
+$("answer").addEventListener("keydown", e => {
+  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); next(); clearInput() }
+});
+$("skip").onclick = () => { next(); clearInput() };
+$("quit").onclick = () => { stop(); show("home"); showBest() };
+$("start").onclick = start;
+$("again").onclick = start;
+$("back").onclick = () => { show("home"); showBest() };
+$("copy").onclick = () => {
+  const fail = () => { $("copy").textContent = "コピーできませんでした" };
+  if (!navigator.clipboard) return fail();
+  navigator.clipboard.writeText(resultText).then(() => $("copy").textContent = "コピーしました", fail);
+};
+document.querySelectorAll("#home input").forEach(i => i.onchange = showBest);
+showBest();
+</script>
+</body>
+</html>
