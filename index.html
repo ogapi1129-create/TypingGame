@@ -56,6 +56,11 @@ rt{font-size:.36em;color:var(--sub);font-family:var(--gothic)}
 ul{list-style:none;padding:0;margin:16px 0 0}
 li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
 .note{font-size:.8rem;color:var(--sub);text-align:center}
+#score{display:inline-block;transform-origin:left bottom}
+#score.bump{animation:bump .25s ease-out}
+@keyframes bump{40%{transform:scale(1.25);color:var(--shu)}}
+.dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid var(--shu);border-radius:50%;pointer-events:none;z-index:20}
+#shot{display:block;width:100%;border:1px solid var(--line);border-radius:8px;margin:12px 0 4px}
 @media (prefers-reduced-motion:reduce){#maru.go{animation-duration:.01s}}
 </style>
 
@@ -106,8 +111,12 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
   <p class="lead" id="rmode"></p>
   <div class="score"><b id="rscore">0</b> 点</div>
   <p class="stats" id="rstats"></p>
+  <img id="shot" alt="スコア画像">
+  <p class="note" id="shotnote">画像は長押し（右クリック）でも保存できます。</p>
   <div class="row">
-    <a class="btn primary" id="share" target="_blank" rel="noopener">Xでシェア</a>
+    <button class="primary" id="shareimg">画像つきでシェア</button>
+    <a class="btn primary" id="save" download="hayauchi-score.png">画像を保存</a>
+    <a class="btn" id="share" target="_blank" rel="noopener">Xに文章を投稿</a>
     <button id="copy">結果をコピー</button>
   </div>
   <div class="row">
@@ -153,6 +162,64 @@ const store = {
 
 let mode = "kana", minutes = 1, deck = [], cur, score = 0, done = [], end = 0, timer = 0, lock = false, resultText = "";
 
+let audio = null, shotFile = null;
+
+// 軽い「ピンポン」
+function chime(){
+  if (!audio) return;
+  [[1319, 0], [1047, .11]].forEach(([freq, at]) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.12, t + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .25);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + .26);
+  });
+}
+
+// 文字数ぶんの丸がスコアへ吸い込まれる
+function burst(n){
+  const bump = () => { const s = $("score"); s.classList.remove("bump"); void s.offsetWidth; s.classList.add("bump") };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !document.body.animate) return bump();
+  const from = $("word").getBoundingClientRect(), to = $("score").getBoundingClientRect();
+  const x0 = from.left + from.width / 2 + scrollX, y0 = from.top + from.height / 2 + scrollY;
+  const x1 = to.left + to.width / 2 + scrollX, y1 = to.top + to.height / 2 + scrollY;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement("i");
+    d.className = "dot"; d.style.left = x0 + "px"; d.style.top = y0 + "px";
+    document.body.appendChild(d);
+    const dx = (Math.random() - .5) * 180, dy = (Math.random() - .5) * 90;
+    d.animate([
+      { transform: "translate(0,0) scale(.4)", opacity: 0 },
+      { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: .85, offset: .35 },
+      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.4)`, opacity: .6 }
+    ], { duration: 550 + i * 25, easing: "ease-in", fill: "both" }).onfinish = () => { d.remove(); bump() };
+  }
+}
+
+// シェア用のスコア画像（1200×675）
+function drawShot(title, words){
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 675;
+  const x = c.getContext("2d");
+  const mincho = '"Shippori Mincho","Hiragino Mincho ProN",serif', gothic = '"Zen Kaku Gothic New","Hiragino Sans",sans-serif';
+  x.fillStyle = "#eef1f4"; x.fillRect(0, 0, 1200, 675);
+  x.fillStyle = "#fff"; x.fillRect(48, 48, 1104, 579);
+  x.strokeStyle = "#d9442b"; x.lineWidth = 8; x.strokeRect(48, 48, 1104, 579);
+  x.textAlign = "center";
+  x.fillStyle = "#1c2b4a"; x.font = `700 72px ${mincho}`; x.fillText("ことば早打ち", 600, 160);
+  x.font = `700 40px ${gothic}`; x.fillText(title, 600, 235);
+  x.fillStyle = "#d9442b"; x.font = `700 230px ${gothic}`; x.fillText(`${score}点`, 600, 470, 1000);
+  x.fillStyle = "#5b6780"; x.font = `400 40px ${gothic}`; x.fillText(`正解 ${words}語`, 600, 560);
+  const url = c.toDataURL("image/png");
+  $("shot").src = url; $("save").href = url;
+  const bytes = Uint8Array.from(atob(url.split(",")[1]), ch => ch.charCodeAt(0));
+  shotFile = null;
+  try { shotFile = new File([bytes], "hayauchi-score.png", { type: "image/png" }) } catch {}
+  const can = !!(shotFile && navigator.canShare && navigator.canShare({ files: [shotFile] }));
+  $("shareimg").hidden = !can; $("save").hidden = can;
+}
+
 function show(id){ for (const s of ["home","play","result"]) $(s).hidden = s !== id; scrollTo(0,0) }
 
 function showBest(){
@@ -190,6 +257,7 @@ function check(){
   $("score").textContent = score;
   const m = $("maru"); m.textContent = "+" + p;
   m.classList.remove("go"); void m.offsetWidth; m.classList.add("go");
+  chime(); burst(p);
   next(); clearInput();
 }
 
@@ -203,6 +271,7 @@ function tick(){
 function start(){
   mode = picked("mode"); minutes = Number(picked("time"));
   score = 0; done = []; deck = [];
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() } catch {}
   $("score").textContent = 0;
   show("play"); next();
   end = Date.now() + minutes * 60000;
@@ -225,6 +294,8 @@ function finish(){
   resultText = url ? `${text}\n${url}` : text;
   $("share").href = "https://x.com/intent/tweet?text=" + encodeURIComponent(text) + (url ? "&url=" + encodeURIComponent(url) : "");
   $("copy").textContent = "結果をコピー";
+  $("shotnote").textContent = "画像は長押し（右クリック）でも保存できます。";
+  drawShot(label(), done.length);
   show("result");
 }
 
@@ -238,6 +309,11 @@ $("quit").onclick = () => { stop(); show("home"); showBest() };
 $("start").onclick = start;
 $("again").onclick = start;
 $("back").onclick = () => { show("home"); showBest() };
+$("shareimg").onclick = () => {
+  navigator.share({ files: [shotFile], text: resultText }).catch(e => {
+    if (e.name !== "AbortError") $("shotnote").textContent = "共有できませんでした。画像を長押しで保存して、投稿に添付してください。";
+  });
+};
 $("copy").onclick = () => {
   const fail = () => { $("copy").textContent = "コピーできませんでした" };
   if (!navigator.clipboard) return fail();
