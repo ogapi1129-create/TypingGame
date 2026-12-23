@@ -420,9 +420,10 @@ async function renderRank(el, meId){
   try {
     const res = await fetch(`${dbUrl()}:runQuery?key=${FIREBASE.apiKey}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
       body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit: 50 } })
     });
-    if (!res.ok) throw 0;
+    if (!res.ok) throw res.status;
     const rows = (await res.json()).filter(r => r.document);
     if (el.dataset.key !== key) return;
     el.innerHTML = head + (rows.length ? "<ol></ol>" : "<p>まだ記録がありません。</p>");
@@ -436,8 +437,12 @@ async function renderRank(el, meId){
     });
     const mine = el.querySelector("li.me");
     if (mine) mine.parentNode.scrollTop = mine.offsetTop - 80; // 自分の順位が見える位置へ
-  } catch {
-    if (el.dataset.key === key) el.innerHTML = head + "<p>ランキングを読み込めませんでした。</p>";
+  } catch (err) {
+    const why = err === 403 ? "403：Firebaseのルールで拒否されています"
+      : err === 429 ? "429：今日の無料枠を使い切りました"
+      : typeof err === "number" ? `エラー番号 ${err}`
+      : "通信できないか、時間切れです";
+    if (el.dataset.key === key) el.innerHTML = head + `<p>ランキングを読み込めませんでした。（${why}）</p>`;
   }
 }
 
