@@ -315,10 +315,35 @@ function next(){
   $("pts").textContent = `${[...cur.kana].length}点`;
 }
 
-// 変換途中の文字が次のお題に残らないように、一度フォーカスを外して空にする
+// 変換途中の文字はキーボード側に残るため、入力欄そのものを作り直して打ち切る
+let leftover = "", leftoverUntil = 0;
 function clearInput(){
-  const a = $("answer");
-  lock = true; a.blur(); a.value = ""; a.focus(); lock = false;
+  const old = $("answer"), a = old.cloneNode(false);
+  leftover = old.value; leftoverUntil = Date.now() + 300;
+  lock = true;
+  a.value = "";
+  old.removeAttribute("id");
+  old.after(a);
+  bindInput(a);
+  a.focus({ preventScroll: true });
+  old.remove();
+  lock = false;
+}
+
+function onType(e){
+  const a = e.target;
+  if (a !== $("answer")) return; // 取り外した入力欄からの通知は無視
+  // 直前の答えがキーボードから入れ直された場合は消す
+  if (leftover && Date.now() < leftoverUntil && a.value === leftover) { clearInput(); return }
+  check();
+}
+
+function bindInput(a){
+  a.addEventListener("input", onType);
+  a.addEventListener("compositionend", onType);
+  a.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); next(); clearInput() }
+  });
 }
 
 function check(){
@@ -378,11 +403,7 @@ function finish(){
   show("result");
 }
 
-$("answer").addEventListener("input", check);
-$("answer").addEventListener("compositionend", check);
-$("answer").addEventListener("keydown", e => {
-  if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); next(); clearInput() }
-});
+bindInput($("answer"));
 $("skip").onclick = () => { next(); clearInput() };
 $("quit").onclick = () => { stop(); show("home"); showBest() };
 $("start").onclick = start;
