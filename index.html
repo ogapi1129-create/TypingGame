@@ -70,11 +70,48 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
 @keyframes bump{40%{transform:scale(1.25);color:var(--shu)}}
 .dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid var(--shu);border-radius:50%;pointer-events:none;z-index:20}
 #shot{display:block;width:100%;border:1px solid var(--line);border-radius:8px;margin:12px 0 4px}
-@media (prefers-reduced-motion:reduce){#maru.go{animation-duration:.01s}}
+.secret{display:block;margin:48px auto 0;min-width:120px;transition:transform .08s}
+.secret.shake{animation:shake .2s}
+.secret.rainbow{width:100%;font-size:1.4rem;color:#fff;border:3px solid #fff;text-shadow:0 1px 4px #000;background:linear-gradient(90deg,#f33,#f90,#fd0,#2c6,#29f,#83f,#f33);background-size:300% 100%;animation:flow 2s linear infinite,glow 1.6s ease-in-out infinite}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes glow{50%{box-shadow:0 0 28px 8px #f7f}}
+@keyframes shake{25%{translate:-7px 2px}75%{translate:7px -2px}}
+body.dopa{--bg:#14042e;--card:#24104a;--ink:#fff;--sub:#e3d4ff;--line:#8a5cff;--shu:#ff3fb4;--on:#fff;color-scheme:dark;min-height:100vh}
+body.dopa::before{content:"";position:fixed;inset:-60vmax;z-index:-2;background:repeating-conic-gradient(#3b0a6e 0 9deg,#14042e 9deg 18deg);animation:spin 30s linear infinite}
+body.dopa::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(2px 2px at 20% 30%,#ff0,transparent 60%),radial-gradient(3px 3px at 70% 20%,#0ff,transparent 60%),radial-gradient(2px 2px at 40% 75%,#f6f,transparent 60%),radial-gradient(3px 3px at 85% 65%,#6f6,transparent 60%);background-size:170px 170px;animation:rise 6s linear infinite}
+body.dopa main{background:rgba(20,4,46,.55)}
+@keyframes spin{to{rotate:360deg}}
+@keyframes rise{to{background-position:0 -510px}}
+body.dopa .card{border:4px solid #fd0;animation:neon 3s linear infinite}
+@keyframes neon{0%,100%{border-color:#fd0;box-shadow:0 0 22px #fd0}33%{border-color:#0ff;box-shadow:0 0 22px #0ff}66%{border-color:#f4f;box-shadow:0 0 22px #f4f}}
+body.dopa .hud b{color:#ffe600;text-shadow:0 0 12px #f80}
+body.dopa .card.miss{animation:shake .25s;background:#c4001d;border-color:#fff}
+.card.miss #pts{color:#fff;font-size:1.3rem;font-weight:700}
+.pop{position:absolute;z-index:25;left:50%;translate:-50% 0;white-space:nowrap;pointer-events:none;font:700 2.2rem var(--gothic);color:#ffe600;text-shadow:0 0 6px #f00,0 0 18px #f0f,2px 2px 0 #000;animation:pop .9s ease-out forwards}
+@keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.35);opacity:1}100%{transform:translateY(-36px) scale(1);opacity:0}}
+#count{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;pointer-events:none;font:700 12rem var(--gothic);color:rgba(255,230,0,.75);text-shadow:0 0 30px #f0f}
+#count.go{animation:count .9s ease-out}
+@keyframes count{0%{transform:scale(1.8);opacity:0}20%{opacity:1}100%{transform:scale(.7);opacity:.2}}
+body.dopa.fever{--card:#4a3300;--line:#ffd54a;--shu:#ffb300;--on:#000}
+body.dopa.fever::before{background:repeating-conic-gradient(#ffcf33 0 9deg,#8a5a00 9deg 18deg);animation-duration:8s}
+body.dopa.fever main{background:rgba(60,38,0,.6)}
+body.dopa.fever .card{animation:none;border-color:#ffe27a;box-shadow:0 0 36px 8px #ffc400;background:linear-gradient(135deg,#6b4a00,#b8860b,#6b4a00)}
+body.dopa.fever .card rt,body.dopa.fever #pts{color:#fff}
+#lines{position:fixed;inset:-20vmax;z-index:15;pointer-events:none;background:repeating-conic-gradient(from 0deg,#fff6c2 0 .5deg,transparent .5deg 3deg,#ffd000 3deg 3.3deg,transparent 3.3deg 7deg);-webkit-mask:radial-gradient(circle,transparent 26%,#000 52%);mask:radial-gradient(circle,transparent 26%,#000 52%);animation:lines .5s steps(3) infinite}
+@keyframes lines{to{rotate:7deg}}
+html,body{overflow-x:clip}
+#fever{display:none}
+body.dopa #fever{display:block;visibility:hidden;height:3rem;line-height:3rem;white-space:nowrap}
+body.dopa.fever #fever{visibility:visible}
+#fever{text-align:center;font:700 2rem var(--gothic);color:#ffe600;text-shadow:0 0 8px #f80,2px 2px 0 #000}
+@media (prefers-reduced-motion:reduce){#lines,body.dopa.fever::before{animation:none}}
+@media (prefers-reduced-motion:reduce){#maru.go{animation-duration:.01s}body.dopa::before,body.dopa::after,body.dopa .card,.secret.rainbow,.pop,#count.go{animation:none}}
 </style>
 
 </head>
 <body>
+<div id="count" aria-hidden="true" hidden></div>
+<div id="lines" aria-hidden="true" hidden></div>
 <main>
 <section id="home">
   <h1>ことば早打ち</h1>
@@ -94,6 +131,8 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
   </fieldset>
   <button class="primary wide" id="start">スタート</button>
   <div class="rank" id="homerank"></div>
+  <button class="secret" id="secret" type="button">？？？</button>
+  <p class="note" id="secretnote"></p>
   <p class="note">日本語入力（ひらがな）をオンにして遊んでください。打ち終えた瞬間に次のお題へ進みます。</p>
 </section>
 
@@ -103,6 +142,7 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
     <div class="r"><small>残り時間</small><b id="time">1:00</b></div>
   </div>
   <div class="bar"><i id="bar"></i></div>
+  <div id="fever" role="status">★ FEVER TIME ★</div>
   <div class="card">
     <div id="word" aria-live="polite"></div>
     <div id="pts"></div>
@@ -112,6 +152,7 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
   <div class="row">
     <button id="skip">パス（Esc）</button>
     <button id="quit">やめる</button>
+    <button id="mute" type="button">音：ON</button>
   </div>
 </section>
 
@@ -123,9 +164,9 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
   <img id="shot" alt="スコア画像">
   <p class="note" id="shotnote">画像は長押し（右クリック）でも保存できます。</p>
   <div class="row">
-    <button class="primary" id="shareimg">画像つきでシェア</button>
-    <a class="btn primary" id="save" download="hayauchi-score.png">画像を保存</a>
-    <a class="btn" id="share" target="_blank" rel="noopener">Xに文章を投稿</a>
+    <button class="primary" id="shareimg">画像をXへ（文章はコピー）</button>
+    <a class="btn" id="save" download="hayauchi-score.png">画像を保存</a>
+    <a class="btn" id="share" target="_blank" rel="noopener">Xに文章だけ投稿</a>
     <button id="copy">結果をコピー</button>
   </div>
   <div class="row">
@@ -172,7 +213,7 @@ const WORDS = DATA.trim().split(/\s+/).map(s => ({
 
 const $ = id => document.getElementById(id);
 const picked = n => document.querySelector(`input[name=${n}]:checked`).value;
-const label = () => `${mode === "kana" ? "ひらがな" : "漢字"}モード・${minutes}分`;
+const label = () => mode === "dopa" ? "ドパガキモード・30秒" : `${mode === "kana" ? "ひらがな" : "漢字"}モード・${minutes}分`;
 const store = {
   get(k){ try { return Number(localStorage.getItem(k)) || 0 } catch { return 0 } },
   set(k,v){ try { localStorage.setItem(k, v) } catch {} }
@@ -184,7 +225,7 @@ let audio = null, shotFile = null;
 
 // 軽い「ピンポン」
 function chime(){
-  if (!audio) return;
+  if (!audio || muted) return;
   [[1319, 0], [1047, .11]].forEach(([freq, at]) => {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
     o.frequency.value = freq;
@@ -203,16 +244,24 @@ function burst(n){
   const from = $("word").getBoundingClientRect(), to = $("score").getBoundingClientRect();
   const x0 = from.left + from.width / 2 + scrollX, y0 = from.top + from.height / 2 + scrollY;
   const x1 = to.left + to.width / 2 + scrollX, y1 = to.top + to.height / 2 + scrollY;
-  for (let i = 0; i < n; i++) {
+  const dopa = mode === "dopa", count = dopa ? Math.min(n * 3, 36) : n;
+  for (let i = 0; i < count; i++) {
     const d = document.createElement("i");
     d.className = "dot"; d.style.left = x0 + "px"; d.style.top = y0 + "px";
+    if (dopa) {
+      const size = 18 + Math.random() * 20, hue = Math.random() * 360;
+      Object.assign(d.style, { width: size + "px", height: size + "px", margin: `${-size/2}px 0 0 ${-size/2}px`, border: "3px solid #fff", background: `hsl(${hue},100%,55%)`, boxShadow: `0 0 14px hsl(${hue},100%,60%)` });
+    }
     document.body.appendChild(d);
-    const dx = (Math.random() - .5) * 180, dy = (Math.random() - .5) * 90;
+    const dx = (Math.random() - .5) * (dopa ? 320 : 180), dy = (Math.random() - .5) * (dopa ? 200 : 90);
     d.animate([
       { transform: "translate(0,0) scale(.4)", opacity: 0 },
-      { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: .85, offset: .35 },
-      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.4)`, opacity: .6 }
-    ], { duration: 550 + i * 25, easing: "ease-in", fill: "both" }).onfinish = () => { d.remove(); bump() };
+      { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: .9, offset: .35 },
+      { transform: `translate(${x1 - x0}px,${y1 - y0}px) scale(.4)`, opacity: .7 }
+    ], { duration: 550 + i * (dopa ? 30 : 25), easing: "ease-in", fill: "both" }).onfinish = () => {
+      d.remove(); bump();
+      if (dopa) tone(500 + i * 35, 0, .06, "sine", .22, 900 + i * 45); // ぽぽぽぽ
+    };
   }
 }
 
@@ -235,14 +284,127 @@ function drawShot(title, words){
   shotFile = null;
   try { shotFile = new File([bytes], "hayauchi-score.png", { type: "image/png" }) } catch {}
   const can = !!(shotFile && navigator.canShare && navigator.canShare({ files: [shotFile] }));
-  $("shareimg").hidden = !can; $("save").hidden = can;
+  $("shareimg").hidden = !can;
+}
+
+// ---- ドパガキモード ----
+let streak = 0, shownAt = 0, muted = false, idle = 0, graceUntil = 0, lastCount = 0, comp = null;
+
+function out(){
+  if (!comp) { comp = audio.createDynamicsCompressor(); comp.connect(audio.destination) }
+  return comp;
+}
+function tone(freq, at, len, type, vol, to){
+  if (!audio || muted) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + .008);
+  g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(out()); o.start(t); o.stop(t + len + .02);
+}
+// パチンコ風：上昇するピコピコ＋鐘＋ドーン＋キュイーン
+function jackpot(){
+  [523,659,784,1047,1319,1568,2093].forEach((f, i) => { tone(f, i*.045, .09, "square", .16); tone(f*1.5, i*.045+.02, .07, "sawtooth", .08) });
+  [0, .09, .18, .27].forEach(t => { tone(2637, t, .16, "triangle", .2); tone(3136, t + .04, .12, "sine", .15) });
+  tone(180, 0, .25, "sawtooth", .25, 50);
+  tone(600, .1, .35, "square", .1, 3000);
+}
+
+function popup(text, offset){
+  const p = document.createElement("div"), r = $("word").getBoundingClientRect();
+  p.className = "pop"; p.textContent = text; p.style.top = r.top + scrollY + offset + "px";
+  document.body.appendChild(p); setTimeout(() => p.remove(), 900);
+}
+
+const ROWS = ["あいうえおぁぃぅぇぉゔ","かきくけこがぎぐげご","さしすせそざじずぜぞ","たちつてとだぢづでどっ","なにぬねの","はひふへほばびぶべぼぱぴぷぺぽ","まみむめも","やゆよゃゅょ","らりるれろ","わをんゎー"];
+const sameRow = (a, b) => ROWS.some(r => r.includes(a) && r.includes(b));
+
+// 打っている途中の文字を調べる。"ok"=正しい途中 / "wait"=変換・濁点の途中かも / "miss"=明らかな間違い
+function judge(v, target){
+  const tail = v.match(/[a-zａ-ｚ']*$/i)[0];           // ローマ字入力の途中
+  const kana = v.slice(0, v.length - tail.length);
+  if (tail.length > 3) return "miss";
+  if (!/^[ぁ-ゖー]*$/.test(kana)) return "ok";        // 漢字などへの自動変換は判定しない
+  if (target.startsWith(kana)) return "ok";
+  const head = kana.slice(0, -1), last = kana.slice(-1);
+  if (!target.startsWith(head)) return "miss";
+  const want = target[head.length];
+  return want && sameRow(last, want) ? "wait" : "miss"; // 濁点・小文字・ケータイ打ちに配慮
+}
+
+function miss(){
+  if (!end) return;
+  clearTimeout(idle); streak = 0; feverCombo = 0; graceUntil = Date.now() + 350;
+  clearInput();
+  const card = document.querySelector(".card");
+  card.classList.remove("miss"); void card.offsetWidth; card.classList.add("miss");
+  $("pts").textContent = "ミス！もう一度";
+  tone(200, 0, .3, "sawtooth", .25, 70);
+  setTimeout(() => { card.classList.remove("miss"); if (end) $("pts").textContent = `${[...cur.kana].length}点` }, 700);
+}
+
+function countdown(s){
+  const c = $("count");
+  if (mode !== "dopa" || s > 5 || s < 1) { c.hidden = true; lastCount = 0; return }
+  if (s === lastCount) return;
+  lastCount = s; c.hidden = false; c.textContent = s;
+  c.classList.remove("go"); void c.offsetWidth; c.classList.add("go");
+  tone(880, 0, .18, "square", .2);
+}
+
+// フィーバー：5→10→15連続ノーミスで発動（最大3回）。5秒間は残り時間が減らない
+const FEVER_NEED = [5, 10, 15], FEVER_MS = 5000;
+let feverUntil = 0, feverCombo = 0, feverTimes = 0, feverSound = 0;
+
+function kyuin(){
+  tone(500, 0, .32, "sawtooth", .16, 3200);
+  tone(505, .02, .32, "square", .08, 3250);
+  tone(3200, .32, .2, "sine", .18, 2400);
+  [0, .08, .16].forEach(t => tone(2093, .34 + t, .07, "triangle", .14));
+}
+function startFever(){
+  feverTimes++; feverCombo = 0;
+  feverUntil = Date.now() + FEVER_MS; end += FEVER_MS;
+  document.body.classList.add("fever");
+  $("lines").hidden = false;
+  kyuin(); feverSound = setInterval(kyuin, 620);
+}
+function endFever(){
+  clearInterval(feverSound); feverUntil = 0; feverCombo = 0;
+  document.body.classList.remove("fever");
+  $("lines").hidden = true;
+}
+
+// ？？？ボタンを連打すると壊れていく
+let hits = 0, lastHit = 0;
+function hitSecret(){
+  const b = $("secret");
+  if (b.classList.contains("rainbow")) return start("dopa");
+  if (Date.now() - lastHit > 1500) hits = 0;
+  lastHit = Date.now(); hits++;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() } catch {}
+  tone(150 + hits * 45, 0, .08, "square", .12);
+  const marks = ["？？？","？？？","？？?","？?？!","?？#?","？#%！","#壊%?!","×＃▓？","▓▒#!▓","▒░▓×░"];
+  b.textContent = marks[Math.min(marks.length - 1, Math.floor(hits / 2))];
+  b.style.transform = `rotate(${(Math.random() - .5) * hits * 2}deg) skewX(${(Math.random() - .5) * hits}deg)`;
+  b.style.borderStyle = hits > 8 ? "dashed" : "solid";
+  b.style.color = hits > 5 ? `hsl(${hits * 47},90%,55%)` : "";
+  b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
+  if (hits >= 20) {
+    b.removeAttribute("style"); b.classList.remove("shake"); b.classList.add("rainbow");
+    b.textContent = "ドパガキモード";
+    $("secretnote").textContent = "30秒・ひらがな。光と大きめの音が出ます。音量に注意してください。";
+    jackpot();
+  }
 }
 
 function show(id){ for (const s of ["home","play","result"]) $(s).hidden = s !== id; scrollTo(0,0) }
 
 // 全員ランキング（Firestore）。モードと制限時間ごとに別の場所へ保存
 const dbUrl = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
-const board = () => `rank_${mode}_${minutes}`;
+const board = () => mode === "dopa" ? "rank_dopa_30" : `rank_${mode}_${minutes}`;
 const ready = () => !!(FIREBASE.projectId && FIREBASE.apiKey);
 let result = null;
 
@@ -313,6 +475,7 @@ function next(){
   cur = deck.pop();
   $("word").innerHTML = cur.ruby;
   $("pts").textContent = `${[...cur.kana].length}点`;
+  shownAt = Date.now();
 }
 
 // 変換途中の文字はキーボード側に残るため、入力欄そのものを作り直して打ち切る
@@ -342,7 +505,7 @@ function bindInput(a){
   a.addEventListener("input", onType);
   a.addEventListener("compositionend", onType);
   a.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); next(); clearInput() }
+    if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() }
   });
 }
 
@@ -350,25 +513,47 @@ function check(){
   if (lock || !end) return;
   if (Date.now() >= end) return finish();
   const v = $("answer").value.replace(/\s/g, "").normalize("NFC");
-  if (v !== (mode === "kana" ? cur.kana : cur.kanji)) return;
+  clearTimeout(idle);
+  if (mode === "dopa" && Date.now() < graceUntil) { if (v) clearInput(); return }
+  if (v !== (mode === "kanji" ? cur.kanji : cur.kana)) {
+    if (mode !== "dopa") return;
+    const j = judge(v, cur.kana);
+    if (j === "miss") miss();
+    else if (j === "wait") idle = setTimeout(miss, 1500);
+    return;
+  }
   const p = [...cur.kana].length;
   score += p; done.push(cur);
+  if (mode === "dopa") {
+    if (Date.now() - shownAt <= 600 + p * 300) {
+      score += 1; popup("速い！+1点", -75);
+    }
+    if (++streak % 3 === 0) { end += 1000; popup("3連続 +1秒！", 90) }
+    if (!feverUntil && feverTimes < FEVER_NEED.length && ++feverCombo >= FEVER_NEED[feverTimes]) startFever();
+  }
   $("score").textContent = score;
   const m = $("maru"); m.textContent = "+" + p;
   m.classList.remove("go"); void m.offsetWidth; m.classList.add("go");
-  chime(); burst(p);
+  if (mode === "dopa") jackpot(); else chime();
+  burst(p);
   next(); clearInput();
 }
 
 function tick(){
-  const left = Math.max(0, end - Date.now()), s = Math.ceil(left / 1000);
+  if (feverUntil && Date.now() >= feverUntil) endFever();
+  // フィーバー中は残り時間の表示を止める
+  const left = Math.max(0, end - (feverUntil || Date.now())), s = Math.ceil(left / 1000);
   $("time").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
-  $("bar").style.transform = `scaleX(${left / (minutes*60000)})`;
+  $("bar").style.transform = `scaleX(${Math.min(1, left / (minutes*60000))})`;
+  countdown(feverUntil ? 0 : s);
   if (!left) finish();
 }
 
-function start(){
-  mode = picked("mode"); minutes = Number(picked("time"));
+function start(special){
+  if (special === "dopa") { mode = "dopa"; minutes = .5 }
+  else { mode = picked("mode"); minutes = Number(picked("time")) }
+  document.body.classList.toggle("dopa", mode === "dopa");
+  streak = 0; graceUntil = 0; endFever(); feverTimes = 0;
   score = 0; done = []; deck = [];
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() } catch {}
   $("score").textContent = 0;
@@ -378,7 +563,7 @@ function start(){
   clearInterval(timer); timer = setInterval(tick, 100); tick();
 }
 
-function stop(){ clearInterval(timer); end = 0; lock = true; $("answer").blur(); $("answer").value = ""; lock = false }
+function stop(){ endFever(); clearTimeout(idle); $("count").hidden = true; lastCount = 0; clearInterval(timer); end = 0; lock = true; $("answer").blur(); $("answer").value = ""; lock = false }
 
 function finish(){
   stop();
@@ -404,14 +589,21 @@ function finish(){
 }
 
 bindInput($("answer"));
-$("skip").onclick = () => { next(); clearInput() };
-$("quit").onclick = () => { stop(); show("home"); showBest() };
-$("start").onclick = start;
-$("again").onclick = start;
-$("back").onclick = () => { show("home"); showBest() };
+$("skip").onclick = () => { streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() };
+$("quit").onclick = () => { stop(); document.body.classList.remove("dopa"); show("home"); showBest() };
+$("start").onclick = () => start();
+$("again").onclick = () => start(mode);
+$("secret").onclick = hitSecret;
+$("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "音：OFF" : "音：ON"; $("answer").focus() };
+$("back").onclick = () => { document.body.classList.remove("dopa"); show("home"); showBest() };
 $("shareimg").onclick = () => {
-  navigator.share({ files: [shotFile], text: resultText }).catch(e => {
-    if (e.name !== "AbortError") $("shotnote").textContent = "共有できませんでした。画像を長押しで保存して、投稿に添付してください。";
+  // Xは画像と文章を同時に渡すと片方を落とすことがあるので、文章はコピーして画像だけ渡す
+  let copied = false;
+  const copy = navigator.clipboard ? navigator.clipboard.writeText(resultText).then(() => { copied = true }, () => {}) : Promise.resolve();
+  $("shotnote").textContent = "文章をコピーします。Xの投稿画面で貼り付けてください。";
+  navigator.share({ files: [shotFile] }).catch(async e => {
+    await copy;
+    if (e.name !== "AbortError") $("shotnote").textContent = "共有できませんでした。「画像を保存」してから、投稿に添付してください。" + (copied ? "文章はコピー済みです。" : "");
   });
 };
 $("entry").addEventListener("submit", join);
