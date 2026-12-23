@@ -39,6 +39,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid var(--ink);outline-off
 .rank li span:first-child{width:3.5em}
 .rank li span:nth-child(2){flex:1;font-weight:700}
 .rank li.me{color:var(--shu);font-weight:700}
+.rank ol{max-height:22rem;overflow-y:auto;position:relative}
 .rank p{text-align:center;color:var(--sub);margin:4px 0}
 .rank li span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 #entry{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
@@ -419,7 +420,7 @@ async function renderRank(el, meId){
   try {
     const res = await fetch(`${dbUrl()}:runQuery?key=${FIREBASE.apiKey}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit: 10 } })
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit: 50 } })
     });
     if (!res.ok) throw 0;
     const rows = (await res.json()).filter(r => r.document);
@@ -433,6 +434,8 @@ async function renderRank(el, meId){
       }
       el.querySelector("ol").appendChild(li);
     });
+    const mine = el.querySelector("li.me");
+    if (mine) mine.parentNode.scrollTop = mine.offsetTop - 80; // 自分の順位が見える位置へ
   } catch {
     if (el.dataset.key === key) el.innerHTML = head + "<p>ランキングを読み込めませんでした。</p>";
   }
@@ -452,7 +455,7 @@ async function join(e){
     const id = (await res.json()).name.split("/").pop();
     store.set("pname-text", name);
     if (r !== result) return;
-    $("entry").hidden = true; $("joinmsg").textContent = "ランキングに登録しました。上位10件に入ると表に出ます。";
+    $("entry").hidden = true; $("joinmsg").textContent = "ランキングに登録しました。上位50位に入ると表に出ます。";
     renderRank($("resultrank"), id);
   } catch {
     r.sent = false;
@@ -507,7 +510,7 @@ function bindInput(a){
   a.addEventListener("input", onType);
   a.addEventListener("compositionend", onType);
   a.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !e.isComposing) { e.preventDefault(); streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() }
+    if (e.key === "Escape" && !e.isComposing && end) { e.preventDefault(); streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() }
   });
 }
 
@@ -559,13 +562,35 @@ function start(special){
   score = 0; done = []; deck = [];
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume() } catch {}
   $("score").textContent = 0;
-  show("play"); next();
-  end = Date.now() + minutes * 60000;
-  clearInput();
-  clearInterval(timer); timer = setInterval(tick, 100); tick();
+  clearTimeout(ready3); clearInterval(timer); end = 0;
+  show("play");
+  $("word").textContent = "よーい"; $("pts").textContent = "";
+  const s0 = minutes * 60;
+  $("time").textContent = `${Math.floor(s0/60)}:${String(s0%60).padStart(2,"0")}`;
+  $("bar").style.transform = "scaleX(1)";
+  clearInput(); // タップした瞬間にキーボードを開いておく
+  countIn(3);
 }
 
-function stop(){ endFever(); clearTimeout(idle); $("count").hidden = true; lastCount = 0; clearInterval(timer); end = 0; lock = true; $("answer").blur(); $("answer").value = ""; lock = false }
+let ready3 = 0;
+function countIn(n){
+  const c = $("count");
+  if (n > 0) {
+    c.hidden = false; c.textContent = n;
+    c.classList.remove("go"); void c.offsetWidth; c.classList.add("go");
+    tone(660, 0, .15, "sine", .15);
+    ready3 = setTimeout(() => countIn(n - 1), 1000);
+    return;
+  }
+  c.hidden = true;
+  tone(1320, 0, .3, "sine", .18);
+  next();
+  end = Date.now() + minutes * 60000;
+  clearInput();
+  timer = setInterval(tick, 100); tick();
+}
+
+function stop(){ clearTimeout(ready3); endFever(); clearTimeout(idle); $("count").hidden = true; lastCount = 0; clearInterval(timer); end = 0; lock = true; $("answer").blur(); $("answer").value = ""; lock = false }
 
 function finish(){
   stop();
@@ -591,7 +616,7 @@ function finish(){
 }
 
 bindInput($("answer"));
-$("skip").onclick = () => { streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() };
+$("skip").onclick = () => { if (!end) return; streak = 0; feverCombo = 0; clearTimeout(idle); next(); clearInput() };
 $("quit").onclick = () => { stop(); document.body.classList.remove("dopa"); show("home"); showBest() };
 $("start").onclick = () => start();
 $("again").onclick = () => start(mode);
