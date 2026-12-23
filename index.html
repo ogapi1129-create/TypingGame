@@ -40,6 +40,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid var(--ink);outline-off
 .rank li span:nth-child(2){flex:1;font-weight:700}
 .rank li.me{color:var(--shu);font-weight:700}
 .rank ol{max-height:22rem;overflow-y:auto;position:relative}
+.rank .more{display:block;margin:8px auto 0;padding:6px 12px;font-size:.9rem}
 .rank p{text-align:center;color:var(--sub);margin:4px 0}
 .rank li span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 #entry{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
@@ -411,20 +412,32 @@ const board = () => mode === "dopa" ? "rank_dopa_30" : `rank_${mode}_${minutes}`
 const ready = () => !!(FIREBASE.projectId && FIREBASE.apiKey);
 let result = null;
 
-async function renderRank(el, meId){
+// 読み込み回数の節約：最初は10件だけ。結果は5分間この端末に保存して使い回す
+const CACHE_MS = 5 * 60 * 1000;
+async function renderRank(el, meId, full){
+  const limit = full || meId ? 50 : 10;
   const key = board();
   el.dataset.key = key;
   const head = `<h2>全員ランキング（${label()}）</h2>`;
   el.innerHTML = head + `<p>${ready() ? "読み込み中…" : "全員ランキングは準備中です。"}</p>`;
   if (!ready()) return;
   try {
+    const cacheKey = `rankcache-${key}-${limit}`;
+    let rows = null;
+    if (!meId) try {
+      const c = JSON.parse(localStorage.getItem(cacheKey));
+      if (c && Date.now() - c.t < CACHE_MS) rows = c.rows;
+    } catch {}
+    if (!rows) {
     const res = await fetch(`${dbUrl()}:runQuery?key=${FIREBASE.apiKey}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit: 50 } })
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit } })
     });
     if (!res.ok) throw res.status;
-    const rows = (await res.json()).filter(r => r.document);
+    rows = (await res.json()).filter(r => r.document);
+    store.set(cacheKey, JSON.stringify({ t: Date.now(), rows }));
+    }
     if (el.dataset.key !== key) return;
     el.innerHTML = head + (rows.length ? "<ol></ol>" : "<p>まだ記録がありません。</p>");
     rows.forEach((r, i) => {
@@ -435,6 +448,13 @@ async function renderRank(el, meId){
       }
       el.querySelector("ol").appendChild(li);
     });
+    if (limit === 10 && rows.length === 10) {
+      const more = document.createElement("button");
+      more.type = "button"; more.className = "more"; more.textContent = "50位まで見る";
+      const m = mode, t = minutes;
+      more.onclick = () => { if (mode === m && minutes === t) renderRank(el, null, true) };
+      el.appendChild(more);
+    }
     const mine = el.querySelector("li.me");
     if (mine) mine.parentNode.scrollTop = mine.offsetTop - 80; // 自分の順位が見える位置へ
   } catch (err) {
