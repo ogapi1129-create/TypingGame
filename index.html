@@ -32,7 +32,16 @@ button,.btn{font:700 1rem var(--gothic);border-radius:6px;padding:12px 16px;bord
 .primary{background:var(--shu);border-color:var(--shu);color:var(--on)}
 .wide{width:100%;font-size:1.2rem}
 button:focus-visible,.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.best{text-align:center;color:var(--sub);min-height:1.6em}
+.rank h2{font-size:1rem;text-align:center;margin:20px 0 4px}
+.rank ol{list-style:none;padding:0;margin:0;font-variant-numeric:tabular-nums}
+.rank li span:first-child{width:3.5em}
+.rank li span:nth-child(2){flex:1;font-weight:700}
+.rank li.me{color:var(--shu);font-weight:700}
+.rank p{text-align:center;color:var(--sub);margin:4px 0}
+.rank li span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+#entry{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+#entry label{flex:1 0 100%;font-weight:700}
+#entry input{flex:1 1 160px;min-width:0;font:400 1rem var(--gothic);padding:10px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink)}
 .hud{display:flex;justify-content:space-between;align-items:flex-end;font-variant-numeric:tabular-nums}
 .hud small{display:block;color:var(--sub);font-size:.75rem}
 .hud b{font-size:2rem;line-height:1.1}
@@ -84,7 +93,7 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
     </div>
   </fieldset>
   <button class="primary wide" id="start">スタート</button>
-  <p class="best" id="best"></p>
+  <div class="rank" id="homerank"></div>
   <p class="note">日本語入力（ひらがな）をオンにして遊んでください。打ち終えた瞬間に次のお題へ進みます。</p>
 </section>
 
@@ -123,6 +132,13 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
     <button id="again">もう一度</button>
     <button id="back">モード選択へ</button>
   </div>
+  <form id="entry">
+    <label for="pname">ランキングに参加する（任意・名前は公開されます）</label>
+    <input id="pname" maxlength="12" placeholder="名前（12文字まで）" autocomplete="nickname" required>
+    <button class="primary" id="join">参加する</button>
+  </form>
+  <p class="note" id="joinmsg" role="status"></p>
+  <div class="rank" id="resultrank"></div>
   <ul id="list"></ul>
 </section>
 </main>
@@ -130,6 +146,8 @@ li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid va
 <script>
 // 公開先のURL（空なら開いているページのURLを使う）
 const SHARE_URL = "";
+// Firebaseの設定（ここに2つの値を入れると全員ランキングが有効になる）
+const FIREBASE = { projectId: "typinggame-30b68", apiKey: "AIzaSyA2X3oJD0oZZIDE-T1phyWKc4ELQ_m3Izk" };
 
 const DATA = `
 氷[こおり] 水[みず] 山[やま] 川[かわ] 海[うみ] 空[そら] 雨[あめ] 雪[ゆき] 風[かぜ] 雲[くも] 星[ほし] 月[つき] 花[はな] 森[もり] 林[はやし] 池[いけ] 島[しま] 岩[いわ] 石[いし] 土[つち] 虹[にじ] 霧[きり] 霜[しも] 露[つゆ] 嵐[あらし] 雷[かみなり] 波[なみ] 泉[いずみ] 滝[たき] 谷[たに] 丘[おか] 砂[すな] 炎[ほのお] 煙[けむり] 影[かげ] 光[ひかり] 朝[あさ] 昼[ひる] 夜[よる] 春[はる] 夏[なつ] 秋[あき] 冬[ふゆ]
@@ -222,10 +240,66 @@ function drawShot(title, words){
 
 function show(id){ for (const s of ["home","play","result"]) $(s).hidden = s !== id; scrollTo(0,0) }
 
+// 全員ランキング（Firestore）。モードと制限時間ごとに別の場所へ保存
+const dbUrl = () => `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents`;
+const board = () => `rank_${mode}_${minutes}`;
+const ready = () => !!(FIREBASE.projectId && FIREBASE.apiKey);
+let result = null;
+
+async function renderRank(el, meId){
+  const key = board();
+  el.dataset.key = key;
+  const head = `<h2>全員ランキング（${label()}）</h2>`;
+  el.innerHTML = head + `<p>${ready() ? "読み込み中…" : "全員ランキングは準備中です。"}</p>`;
+  if (!ready()) return;
+  try {
+    const res = await fetch(`${dbUrl()}:runQuery?key=${FIREBASE.apiKey}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: key }], orderBy: [{ field: { fieldPath: "score" }, direction: "DESCENDING" }], limit: 10 } })
+    });
+    if (!res.ok) throw 0;
+    const rows = (await res.json()).filter(r => r.document);
+    if (el.dataset.key !== key) return;
+    el.innerHTML = head + (rows.length ? "<ol></ol>" : "<p>まだ記録がありません。</p>");
+    rows.forEach((r, i) => {
+      const f = r.document.fields, li = document.createElement("li");
+      if (meId && r.document.name.endsWith("/" + meId)) li.className = "me";
+      for (const t of [`${i + 1}位`, f.name?.stringValue || "", `${Number(f.score?.integerValue || 0)}点`]) {
+        const sp = document.createElement("span"); sp.textContent = t; li.appendChild(sp);
+      }
+      el.querySelector("ol").appendChild(li);
+    });
+  } catch {
+    if (el.dataset.key === key) el.innerHTML = head + "<p>ランキングを読み込めませんでした。</p>";
+  }
+}
+
+async function join(e){
+  e.preventDefault();
+  const name = $("pname").value.trim().slice(0, 12), r = result;
+  if (!name || !r || r.sent) return;
+  r.sent = true; $("join").disabled = true; $("joinmsg").textContent = "送信中…";
+  try {
+    const res = await fetch(`${dbUrl()}/${r.board}?key=${FIREBASE.apiKey}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: { name: { stringValue: name }, score: { integerValue: String(r.score) }, words: { integerValue: String(r.words) }, at: { timestampValue: new Date().toISOString() } } })
+    });
+    if (!res.ok) throw 0;
+    const id = (await res.json()).name.split("/").pop();
+    store.set("pname-text", name);
+    if (r !== result) return;
+    $("entry").hidden = true; $("joinmsg").textContent = "ランキングに登録しました。上位10件に入ると表に出ます。";
+    renderRank($("resultrank"), id);
+  } catch {
+    r.sent = false;
+    if (r !== result) return;
+    $("join").disabled = false; $("joinmsg").textContent = "登録できませんでした。通信を確認して、もう一度押してください。";
+  }
+}
+
 function showBest(){
   mode = picked("mode"); minutes = Number(picked("time"));
-  const b = store.get(`best-${mode}-${minutes}`);
-  $("best").textContent = b ? `この端末の自己ベスト：${b}点` : "";
+  renderRank($("homerank"));
 }
 
 function next(){
@@ -285,6 +359,11 @@ function finish(){
   stop();
   const chars = score / minutes, key = `best-${mode}-${minutes}`, isBest = score > store.get(key);
   if (isBest) store.set(key, score);
+  result = { board: board(), score, words: done.length, sent: false };
+  $("entry").hidden = !ready() || score <= 0;
+  $("join").disabled = false; $("joinmsg").textContent = "";
+  try { $("pname").value = localStorage.getItem("pname-text") || "" } catch {}
+  renderRank($("resultrank"));
   $("rmode").textContent = label() + (isBest ? "　自己ベスト更新！" : "");
   $("rscore").textContent = score;
   $("rstats").textContent = `正解 ${done.length}語／1分あたり ${Math.round(chars)}文字`;
@@ -314,6 +393,7 @@ $("shareimg").onclick = () => {
     if (e.name !== "AbortError") $("shotnote").textContent = "共有できませんでした。画像を長押しで保存して、投稿に添付してください。";
   });
 };
+$("entry").addEventListener("submit", join);
 $("copy").onclick = () => {
   const fail = () => { $("copy").textContent = "コピーできませんでした" };
   if (!navigator.clipboard) return fail();
